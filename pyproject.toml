@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orderbook-engine"
+version = "1.0.0"
+description = "Zero-dependency limit order book matching engine with price-time priority, IOC/FOK/market orders, and depth snapshots"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
