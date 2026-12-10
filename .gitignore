@@ -4,3 +4,8 @@ __pycache__/
 build/
 dist/
 .venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+.DS_Store

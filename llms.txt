@@ -1,0 +1,40 @@
+# orderbook-engine
+
+> 可嵌入的纯 Python 限价订单簿撮合引擎：价格-时间优先撮合、限价/市价/IOC/FOK、停损单、冰山单、post-only、自成交防护、改单、行情分析、确定性事件回放与不变量检查，零依赖（Python 3.11+ 标准库），面向回测、教学与策略仿真。Embeddable pure-Python limit order book matching engine: price-time priority, limit/market/IOC/FOK, stop orders, iceberg display quantities, post-only, self-trade prevention, amend, market-data analytics, deterministic event replay and invariant checking, zero dependencies.
+
+## 快速上手
+
+- 挂单撮合：`from orderbook_engine import OrderBook; book = OrderBook(); book.limit_sell(quantity=10, price_cents=10000); book.limit_buy(quantity=4, price_cents=10000)`
+- 冰山单：`book.limit_sell(quantity=10, price_cents=10000, display_quantity=3)`
+- 停损单：`book.stop_market_buy(quantity=2, stop_price_cents=10100)` / `book.stop_limit_sell(quantity=2, price_cents=9900, stop_price_cents=9950)`
+- 自成交防护：`OrderBook(stp_mode="cancel_maker")`，下单带 `account_id="desk-a"`
+- 改单：`book.amend_order(order_id, new_quantity=5)` / `book.amend_order(order_id, new_price_cents=10100)`
+- 分析：`from orderbook_engine import estimate_slippage, vwap, ohlc, imbalance`
+- 回放与快照：`replay_events(book.event_log)` / `OrderBook.restore(book.snapshot_state())`
+- 完整演示：`PYTHONPATH=src python3 examples/demo.py`；基准：`PYTHONPATH=src python3 benchmarks/bench.py`
+
+## 核心能力
+
+- 价格-时间优先撮合（最优价优先、同价 FIFO、成交价为 maker 价格）；整数分价格、整数数量
+- 限价/市价单与 GTC/IOC/FOK；FOK 预检可成交量、不足整单拒绝且订单簿不变
+- 停损单 STOP_MARKET/STOP_LIMIT（仅 GTC）：以最近成交价为触发基准，级联买单升序、卖单降序逐个触发，触发后取新序列号
+- 冰山单：深度只计显示切片；切片耗尽补片并回同价队尾；FOK 按总剩余量计可成交量
+- post-only：会交叉则整单拒绝且订单簿不变；仅普通限价单
+- 自成交防护四模式 none/cancel_taker/cancel_maker/cancel_both，含与 FOK 预检的明确交互规则
+- 改单：减量保优先、增量与改价失优先回队尾、改价可立即成交；停损单可改量/停损价/限价
+- 行情分析：VWAP 与滚动 VWAP、按笔数分桶 OHLC、累计深度、失衡、滑点估计（只走可见量）、成交统计
+- 快照/恢复（JSON 全状态）与事件回放（记录含拒绝提交，保证计数器一致）；不变量检查器独立重算校验
+
+## 关键文件
+
+- `src/orderbook_engine/models.py`：Order/Trade/DepthLevel/BookSnapshot 与枚举，含 v2 字段与序列化
+- `src/orderbook_engine/book.py`：OrderBook 撮合引擎（停损、冰山、post-only、STP、改单、快照、回放）
+- `src/orderbook_engine/analytics.py`：VWAP/OHLC/累计深度/失衡/滑点估计/成交统计
+- `src/orderbook_engine/invariants.py`：check_invariants 不变量检查器
+- `src/orderbook_engine/validation.py`：订单字段校验、改单校验、STP 模式定义
+- `examples/demo.py`：确定性完整演示；`benchmarks/bench.py`：种子化基准
+- `tests/`：165 个 unittest（含独立参考撮合模型对照与随机不变量/回放测试）
+
+## 方法口径
+
+- 撮合价格优先、同价 FIFO，成交价为 maker 价格；停损以最近成交价为触发基准（买单大于等于、卖单小于等于），首笔成交前不触发，提交时已满足条件则立即触发；级联逐个执行并重估，买单停损价升序、卖单降序、同价按序列号。冰山补片回队尾失优先，FOK 按总剩余量计。STP 下 FOK 预检：cancel_maker 跳过自有挂单，cancel_taker/cancel_both 在首个自有挂单处停止计数。改单减量保优先、增量与改价失优先。滑点只走可见量，基准为中间价（双边都有时）否则最优对手价，正值表示对 taker 更差。OHLC 按成交笔数分桶。
